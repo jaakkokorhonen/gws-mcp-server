@@ -47,6 +47,10 @@
 			<true/>
 			<key>Topic</key>
 			<string>com.apple.mgmt.External.REPLACE_WITH_YOUR_MDM_PUSH_TOPIC</string>
+			<key>ServerCapabilities</key>
+			<array>
+				<string>com.apple.mdm.per-user-connections</string>
+			</array>
 		</dict>
 		<!-- Client Identity Certificate (self-signed PKCS12 for MDM TLS identity) -->
 		<dict>
