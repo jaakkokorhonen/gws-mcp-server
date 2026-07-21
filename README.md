@@ -2,18 +2,31 @@
 
 Tämä repositorio sisältää työkalut ja asetukset Falkon työasemien liittämiseksi pilvihallintaan.
 
-## Chrome Browser Cloud Management (CBCM) -rekisteröinti
+## Automaattinen asennus (Suositeltu)
 
-Voit rekisteröidä macOS-työaseman Google Workspacen Chrome-pilvihallintaan kahdella eri tavalla:
+Voit ajaa koko asennuksen yhdellä terminaalikomennolla suoraan verkosta:
 
-### Vaihtoehto A: macOS Configuration Profile (Suositeltu)
-1. Lataa tästä repositoriosta tiedosto `ChromeEnrollment.mobileconfig`.
-2. Kaksoisklikkaa ladattua tiedostoa macOS:ssä.
-3. Avaa **System Settings** -> **Privacy & Security** -> **Profiles**.
-4. Asenna *Chrome Browser Cloud Management Enrollment* -profiili.
-5. Käynnistä Chrome uudelleen (`Cmd + Q`).
+```bash
+curl -sSL https://raw.githubusercontent.com/jaakkokorhonen/falko-device-onboarding/main/onboarding.sh | bash
+```
 
-### Vaihtoehto B: Komentarivi (Vain testikäyttöön)
+---
+
+## Manuaalinen asennus kansion kautta
+
+Jos olet ladannut tai kloonannut tämän repositorion koneellesi, voit käyttää seuraavia tiedostoja:
+
+### Vaihtoehto A: Asennus kuvakkeesta (Kaksoisklikkaus)
+1. Kaksoisklikkaa repositoriosta löytyvää tiedostoa `onboarding.command`.
+2. macOS avaa terminaalin ja suorittaa asennuksen puolestasi.
+3. Seuraa ruudulle tulevia ohjeita profiilin asentamiseksi loppuun.
+
+### Vaihtoehto B: macOS Configuration Profile (.mobileconfig)
+1. Kaksoisklikkaa tiedostoa `ChromeEnrollment.mobileconfig`.
+2. Avaa **System Settings** -> **Privacy & Security** -> **Profiles** ja asenna *Chrome Browser Cloud Management Enrollment* -profiili.
+3. Käynnistä Chrome uudelleen (`Cmd + Q`).
+
+### Vaihtoehto C: Komentarivi (Vain testikäyttöön)
 Suorita seuraava komento terminaalissa asettaaksesi Enrollment Tokenin nykyiselle käyttäjälle:
 ```bash
 defaults write com.google.Chrome CloudManagementEnrollmentToken "ca5a2a50-1653-4d1e-8610-7ed12ce3b365"
