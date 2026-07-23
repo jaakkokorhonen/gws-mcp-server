@@ -4,7 +4,7 @@ Tämä suunnitelma kuvaa `audit-run/main.py` -koodin kommentoinnin parantamisen,
 
 ## Uudet käsitteet & Toiminnot
 
-### 1. Suora ja konunistelematon audit-tulos (Direct API Output)
+### 1. Suora ja kaunistelematon audit-tulos (Direct API Output)
 - Skripti kirjoittaa kunkin haetun konfiguraation tuloksen (esim. `users.json`, `vault_matters.json`) suoraan omaksi tiedostokseen.
 - **Onnistunut kysely**: Tiedostoon kirjoitetaan rajapinnan palauttama raakadata.
 - **Epäonnistunut kysely** (kuten puuttuva lisenssi, väärä organisaatiotunnus tai poistettu API): Tiedostoon kirjoitetaan suoraan rajapinnan virhevastaus (JSON-muodossa).
