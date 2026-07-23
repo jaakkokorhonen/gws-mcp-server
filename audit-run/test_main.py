@@ -24,12 +24,14 @@ class TestWorkspaceAuditor(unittest.TestCase):
         mock_directory = MagicMock()
         mock_vault = MagicMock()
         mock_ac = MagicMock()
+        mock_ci = MagicMock()
         
         # Asetetaan build-kutsujen palauttamat mock-palvelut
         mock_build.side_effect = lambda service, version, credentials=None: {
             "admin": mock_directory,
             "vault": mock_vault,
-            "accesscontextmanager": mock_ac
+            "accesscontextmanager": mock_ac,
+            "cloudidentity": mock_ci
         }[service]
         
         # Määritetään mock-vastaukset kunkin rajapinnan execute()-kutsulle
@@ -39,6 +41,7 @@ class TestWorkspaceAuditor(unittest.TestCase):
         mock_directory.users().list().execute.return_value = {"users": []}
         mock_directory.groups().list().execute.return_value = {"groups": []}
         mock_vault.matters().list().execute.return_value = {"matters": []}
+        mock_ci.policies().list().execute.return_value = {"policies": []}
         
         # Access Context Manager -mockit
         mock_ac.accessPolicies().list().execute.return_value = {"accessPolicies": [{"name": "accessPolicies/123"}]}

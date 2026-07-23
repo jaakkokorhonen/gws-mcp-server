@@ -19,7 +19,8 @@ SCOPES = [
     "https://www.googleapis.com/auth/admin.directory.domain",
     # Uudet rajapinnat ja oikeudet:
     "https://www.googleapis.com/auth/cloud-platform",                # Access Context Manager API
-    "https://www.googleapis.com/auth/chrome.management.policy"       # Chrome Policy API
+    "https://www.googleapis.com/auth/chrome.management.policy",      # Chrome Policy API
+    "https://www.googleapis.com/auth/cloud-identity.policies"        # Cloud Identity Policies API (DLP jne.)
 ]
 
 mcp = FastMCP("falko-admin-mcp")
@@ -387,6 +388,70 @@ def accesscontext_update_access_level(policy_id: str, access_level_name: str, ti
             body=body
         ).execute()
         return f"Pääsytaso luotu: {json.dumps(result, indent=2)}"
+
+# === 9. CLOUD IDENTITY POLICIES (Workspace Policy / DLP API) ===
+
+@mcp.tool()
+def identity_list_policies(filter: str = "") -> str:
+    """List Cloud Identity policies (including Workspace DLP rules)."""
+    creds = get_credentials()
+    service = build("cloudidentity", "v1", credentials=creds)
+    results = service.policies().list(filter=filter).execute()
+    return json.dumps(results, indent=2)
+
+@mcp.tool()
+def identity_create_policy(setting_type: str, value_json: str, org_unit_id: str = None, group_id: str = None) -> str:
+    """Create a Cloud Identity policy (DLP rule etc.) under customers/my_customer."""
+    creds = get_credentials()
+    service = build("cloudidentity", "v1", credentials=creds)
+    
+    # Rakennetaan CEL-kysely
+    query_clauses = []
+    if org_unit_id:
+        query_clauses.append(f"entity.org_units.exists(org_unit, org_unit.org_unit_id == orgUnitId('{org_unit_id}'))")
+    if group_id:
+        query_clauses.append(f"entity.groups.exists(group, group.group_id == groupId('{group_id}'))")
+    
+    cel_query = " && ".join(query_clauses) if query_clauses else "true"
+    
+    body = {
+        "customer": "customers/my_customer",
+        "policyQuery": {
+            "query": cel_query
+        },
+        "setting": {
+            "type": setting_type,
+            "value": json.loads(value_json)
+        }
+    }
+    if org_unit_id:
+        body["policyQuery"]["orgUnit"] = f"orgunits/{org_unit_id}"
+    if group_id:
+        body["policyQuery"]["group"] = f"groups/{group_id}"
+        
+    result = service.policies().create(body=body).execute()
+    return f"Politiikka luotu: {json.dumps(result, indent=2)}"
+
+@mcp.tool()
+def identity_patch_policy(policy_name: str, value_json: str, update_mask: str = "setting.value") -> str:
+    """Patch/update an existing Cloud Identity policy."""
+    creds = get_credentials()
+    service = build("cloudidentity", "v1", credentials=creds)
+    body = {
+        "setting": {
+            "value": json.loads(value_json)
+        }
+    }
+    result = service.policies().patch(name=policy_name, body=body, updateMask=update_mask).execute()
+    return f"Politiikka päivitetty: {json.dumps(result, indent=2)}"
+
+@mcp.tool()
+def identity_delete_policy(policy_name: str) -> str:
+    """Delete an existing Cloud Identity policy."""
+    creds = get_credentials()
+    service = build("cloudidentity", "v1", credentials=creds)
+    service.policies().delete(name=policy_name).execute()
+    return f"Politiikka poistettu: {policy_name}"
 
 if __name__ == "__main__":
     mcp.run()

@@ -19,7 +19,8 @@ SCOPES = [
     "https://www.googleapis.com/auth/admin.directory.orgunit.readonly",
     "https://www.googleapis.com/auth/admin.directory.domain.readonly",
     "https://www.googleapis.com/auth/cloud-platform",
-    "https://www.googleapis.com/auth/chrome.management.policy.readonly"
+    "https://www.googleapis.com/auth/chrome.management.policy.readonly",
+    "https://www.googleapis.com/auth/cloud-identity.policies"
 ]
 
 def run_audit():
@@ -49,6 +50,7 @@ def run_audit():
     directory_service = build("admin", "directory_v1", credentials=creds)
     vault_service = build("vault", "v1", credentials=creds)
     ac_service = build("accesscontextmanager", "v1", credentials=creds)
+    ci_service = build("cloudidentity", "v1", credentials=creds)
 
     # 2. HAETAAN TIEDOT RAJAPINNOISTA YKSITELLEN
 
@@ -146,6 +148,18 @@ def run_audit():
             error_msg = f"HTTP {e.resp.status}: {e.reason}"
         audit_data["access_policies"] = {"error": "Haku epäonnistui", "details": error_msg}
         api_status["access_context"] = {"success": False, "error": error_msg}
+
+    # -- Cloud Identity API: Käytännöt (Policies, esim. DLP-säännöt) --
+    try:
+        audit_data["identity_policies"] = ci_service.policies().list(filter='customer == "customers/my_customer"').execute()
+        api_status["identity_policies"] = {"success": True}
+    except Exception as e:
+        has_failures = True
+        error_msg = str(e)
+        if isinstance(e, HttpError):
+            error_msg = f"HTTP {e.resp.status}: {e.reason}"
+        audit_data["identity_policies"] = {"error": "Haku epäonnistui", "details": error_msg}
+        api_status["identity_policies"] = {"success": False, "error": error_msg}
 
     # 3. KIRJOITETAAN TULOKSET JA TILATIEDOSTO
 
