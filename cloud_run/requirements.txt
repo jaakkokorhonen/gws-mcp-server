@@ -1,0 +1,5 @@
+# Additional dependencies for Cloud Run deployment
+# Base MCP and Google API deps are in falko_mcp/requirements.txt
+google-cloud-secret-manager>=2.20.0
+google-cloud-logging>=3.10.0
+requests>=2.31.0
