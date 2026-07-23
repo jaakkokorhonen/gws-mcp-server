@@ -17,9 +17,9 @@ SCOPES = [
     "https://www.googleapis.com/auth/admin.directory.customer",
     "https://www.googleapis.com/auth/admin.directory.orgunit",
     "https://www.googleapis.com/auth/admin.directory.domain",
+    # Uudet rajapinnat ja oikeudet:
     "https://www.googleapis.com/auth/cloud-platform",                # Access Context Manager API
-    "https://www.googleapis.com/auth/chrome.management.policy",      # Chrome Policy API
-    "https://www.googleapis.com/auth/cloud-identity.devices"         # Cloud Identity Devices API
+    "https://www.googleapis.com/auth/chrome.management.policy"       # Chrome Policy API
 ]
 
 mcp = FastMCP("falko-admin-mcp")
