@@ -63,14 +63,19 @@ def run_audit():
     # Access Context Manager API
     try:
         ac_service = build("accesscontextmanager", "v1", credentials=creds)
-        policies = ac_service.accessPolicies().list().execute().get("accessPolicies", [])
-        audit_data["access_policies"] = policies
-        access_levels = {}
-        for policy in policies:
-            levels = ac_service.accessPolicies().accessLevels().list(parent=policy["name"]).execute()
-            access_levels[policy["name"]] = levels.get("accessLevels", [])
-        audit_data["access_levels"] = access_levels
-        print("Access Context Manager -tiedot haettu onnistuneesti.")
+        org_id = os.environ.get("GCP_ORGANIZATION_ID")
+        if org_id:
+            parent_org = f"organizations/{org_id}"
+            policies = ac_service.accessPolicies().list(parent=parent_org).execute().get("accessPolicies", [])
+            audit_data["access_policies"] = policies
+            access_levels = {}
+            for policy in policies:
+                levels = ac_service.accessPolicies().accessLevels().list(parent=policy["name"]).execute()
+                access_levels[policy["name"]] = levels.get("accessLevels", [])
+            audit_data["access_levels"] = access_levels
+            print("Access Context Manager -tiedot haettu onnistuneesti.")
+        else:
+            print("Access Context Manager: GCP_ORGANIZATION_ID ei asetettu, ohitetaan haku.")
     except Exception as e:
         print(f"Virhe haettaessa Access Context Manager -tietoja: {e}")
         audit_data["accesscontext_error"] = str(e)
@@ -79,16 +84,16 @@ def run_audit():
     github_token = os.environ.get("GITHUB_TOKEN")
     repo_url = os.environ.get("GITHUB_REPO", "jaakkokorhonen/cep")
     
-    if not github_token:
-        print("Virhe: GITHUB_TOKEN -ympäristömuuttujaa ei ole asetettu.")
-        sys.exit(1)
-        
     temp_repo_dir = "/tmp/cep_repo"
     if os.path.exists(temp_repo_dir):
         shutil.rmtree(temp_repo_dir)
 
     print(f"Kloonataan repositori {repo_url}...")
-    authenticated_url = f"https://{github_token}@github.com/{repo_url}.git"
+    if github_token and github_token != "local":
+        authenticated_url = f"https://{github_token}@github.com/{repo_url}.git"
+    else:
+        # Käytetään paikallista git-autentikointia (SSH/keychain)
+        authenticated_url = f"https://github.com/{repo_url}.git"
     
     try:
         repo = Repo.clone_from(authenticated_url, temp_repo_dir)
