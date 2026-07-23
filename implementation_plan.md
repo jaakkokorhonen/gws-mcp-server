@@ -2,36 +2,42 @@
 
 Tämä suunnitelma kuvaa `audit-run/main.py` -koodin kommentoinnin parantamisen, poikkeustilanteiden hallinnan (graceful exits) sekä unit- ja release-testien suunnittelun.
 
-## Graceful Exits & Virheidenhallinta
+## Uudet käsitteet & Toiminnot
 
-Skripti käyttää seuraavia poistumiskoodeja (exit codes) ja virheidenhallintamekanismeja:
-- **`0` (Success)**: Ajo suoritettiin virheettömästi (tiedot haettu ja tarvittaessa tallennettu GitHubiin, tai ei muutoksia).
-- **`1` (Configuration Error)**: Ympäristömuuttujat (`OAUTH_TOKEN_JSON`) puuttuvat tai ovat virheellisiä. Työ keskeytetään heti.
-- **`2` (Git Error)**: Git-kloonaus, commit tai push epäonnistui. Asetustiedot haettiin, mutta niitä ei saatu tallennettua.
-- **Graceful Error Handling (Ohitus ja jatkaminen)**:
-  - Yksittäisten Workspace-rajapintojen virheet (esim. jos asiakkaalla ei ole Vault-lisenssiä tai Access Context Manager -oikeuksia) kirjataan lokiin ja tallennetaan tulostiedostoon virhekuvauksena, mutta ajoa ei keskeytetä, jotta muut rajapintatiedot saadaan silti talteen.
+### 1. `--dry-run` (Kuiva-ajo)
+- `--dry-run` -valitsimella ajettuna skripti hakee kaikki Workspace-asetukset ja kirjoittaa ne paikalliseen hakemistoon (oletuksena `./audit-log/`), mutta **ohittaa kokonaan Git-repositorion kloonauksen ja pushauksen GitHubiin**.
+- Tämä mahdollistaa skriptin turvallisen testaamisen paikallisesti ilman riskiä git-historian sotkemisesta tai verkko-oikeuksien tarpeesta.
 
-## Testisuunnitelma
+### 2. Ajotilan ja virheiden tallennus (`audit_status.json`)
+- Jokaisen ajokerran päätteeksi luodaan tila- ja lokitiedosto `audit_status.json`, joka kirjoitetaan `audit-log/` -kansioon muiden asetustiedostojen viereen.
+- Jos ajo suoritetaan pilvessä ja jokin rajapinta (kuten Vault) epäonnistuu (graceful exit), tieto tästä tallentuu git-historiaan osana `audit_status.json` -tiedostoa.
+- Tiedoston rakenne:
+  ```json
+  {
+    "timestamp": "2026-07-23T16:40:00Z",
+    "status": "PARTIAL_SUCCESS",
+    "exit_code": 0,
+    "apis": {
+      "directory": { "success": true },
+      "vault": { "success": false, "error": "Customer does not have Vault installed." },
+      "access_context_manager": { "success": false, "error": "GCP_ORGANIZATION_ID not set." }
+    }
+  }
+  ```
+- Jos tapahtuu kriittinen virhe (esim. Git-yhteysvirhe), tila kirjoitetaan vain paikalliseen lokiin ja suoritus päätetään sopivaan exit-koodiin.
 
-### 1. Yksikkötestit (Unit Tests)
-Luodaan uusi testitiedosto `audit-run/test_main.py`, joka tukeutuu `unittest.mock`-kirjastoon:
-- **Mock Google APIs**: Korvataan `googleapiclient.discovery.build` palauttamaan feikattuja vastauksia ja virheitä.
-- **Mock Git**: Korvataan `git.Repo` estämään todelliset verkko- ja levyoperaatiot. Testataan, että `is_dirty()` havaitsee muutokset ja kutsuu `push()` oikein.
-- **Token Validation**: Testataan, että puuttuva tai väärin muotoiltu `OAUTH_TOKEN_JSON` nostaa oikean poikkeuksen ja poistuu koodilla `1`.
+## Graceful Exits & Poistumiskoodit
 
-### 2. Julkaisutestit (Release Tests / Integration Tests)
-Määritetään automaattinen tai manuaalinen integraatiotesti:
-- **Kuiva-ajo (Dry Run)**: Lisätään skriptiin tuki `--dry-run`-parametrille, joka hakee tiedot rajapinnoista ja tallentaa ne paikallisesti, mutta ei kloonaa tai pushaa mitään GitHubiin.
-- **Testiympäristö (Sandbox execution)**: Ajo omalla testirepositoriolla varmistaen, että git-raportit päivittyvät oikein.
+Skripti käyttää seuraavia poistumiskoodeja (exit codes):
+- **`0` (Success / Partial Success)**: Ajo suoritettiin ja lokit saatiin tallennettua (vaikka jokin API olisi ohitettu).
+- **`1` (Configuration Error)**: Ympäristömuuttujat (`OAUTH_TOKEN_JSON`) puuttuvat. Työ keskeytetään heti.
+- **`2` (Git Error)**: Git-kloonaus tai push epäonnistui (lokitietoja ei saatu talteen GitHubiin).
 
 ## Proposed Changes
 
 ### [Component] audit-run
 
 #### [MODIFY] [main.py](file:///Users/jaakkokorhonen/Documents/falko.fi/audit-run/main.py)
+- Lisätään tuki `--dry-run` -valitsimelle (`argparse`).
+- Lisätään `audit_status.json` -tiedoston luonti ja tallennus.
 - Lisätään perusteelliset kommentit koodiriveille.
-- Parannetaan poistumiskoodien käyttöä.
-- Lisätään `--dry-run` -tuki.
-
-#### [NEW] [test_main.py](file:///Users/jaakkokorhonen/Documents/falko.fi/audit-run/test_main.py)
-- Luodaan yksikkötestit kattamaan edellä mainitut skenaariot.
