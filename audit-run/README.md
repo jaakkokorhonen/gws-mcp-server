@@ -6,8 +6,21 @@ Tämä hakemisto sisältää koodin ja ohjeet Cloud Run Job -työlle, joka lukee
 
 1. Suorituksen aikana skripti lataa ylläpitäjän OAuth-todennustiedot (`token.json`) ympäristömuuttujasta `OAUTH_TOKEN_JSON`.
 2. Skripti lukee asetukset eri Google Workspace -rajapinnoista (Directory API, Domains, OrgUnits, Groups Settings, Vault, Access Context Manager).
-3. Skripti kloonaa tämän repositorion väliaikaisesti hyödyntäen `GITHUB_TOKEN` -avainta.
+3. Skripti kloonaa tämän repositorion väliaikaisesti hyödyntäen `GITHUB_TOKEN` -avainta (tai paikallista SSH/keychain-todennusta).
 4. Skripti tallentaa asetukset raakadatana (JSON) kansioon `audit-log/`, tekee git-commitin ja pushaa muutokset suoraan GitHubiin.
+
+---
+
+## Tärkeät havainnot ja vianmääritys
+
+* **Google Vault (Arkisto)**:
+  - Jos Workspace-organisaatiossa ei ole Vaultia aktivoitu, skripti ohittaa sen virheen ja jatkaa muiden tietojen hakua.
+  - *Vaultin aktivointi*: Vaatii käyttäjäkohtaisen lisenssin (mukana mm. Business Plus / Enterprise -tasoilla tai erillisenä add-onina) ja palvelun kytkemisen päälle Admin-paneelista (`Apps > Google Workspace > Google Vault`).
+* **Access Context Manager (Context-Aware Access)**:
+  - Rajapinta vaatii Google Cloud -organisaatiotunnuksen.
+  - Aseta ympäristömuuttuja `GCP_ORGANIZATION_ID` (esim. `GCP_ORGANIZATION_ID=1234567890`), jotta pääsytasot voidaan hakea. Jos muuttujaa ei aseteta, haku ohitetaan siististi.
+* **GitHub-kirjautuminen**:
+  - Jos suoritat skriptiä paikallisesti kehitysympäristössä, voit asettaa `GITHUB_TOKEN=local`, jolloin skripti käyttää koneesi valmiiksi todennettuja git-avaimia (SSH/keychain) HTTPS-tokenien sijasta.
 
 ---
 
@@ -17,7 +30,8 @@ Tämä hakemisto sisältää koodin ja ohjeet Cloud Run Job -työlle, joka lukee
   - Cloud Run
   - Artifact Registry
   - Secret Manager
-* GitHub Personal Access Token (PAT), jolla on oikeus lukea ja kirjoittaa tähän repositorioon.
+  - Cloud Scheduler (ajastettuja ajoja varten)
+* GitHub Personal Access Token (PAT), jolla on oikeus lukea ja kirjoittaa tähän repositorioon (kun ajetaan pilvessä).
 
 ---
 
@@ -58,17 +72,30 @@ Luo uusi Cloud Run Job hyödyntäen luotuja salaisuuksia ja ympäristömuuttujia
 gcloud run jobs create workspace-audit-job \
     --image=europe-north1-docker.pkg.dev/[PROJECT_ID]/mcp-audit-repo/workspace-auditor:latest \
     --region=europe-north1 \
-    --set-env-vars="GITHUB_REPO=jaakkokorhonen/cep" \
+    --set-env-vars="GITHUB_REPO=jaakkokorhonen/cep,GCP_ORGANIZATION_ID=[ORGANIZATION_ID]" \
     --set-secrets="OAUTH_TOKEN_JSON=workspace-oauth-token:latest,GITHUB_TOKEN=github-audit-token:latest" \
     --max-retries=1
 ```
 
-### 4. Käynnistä työ manuaalisesti
+### 4. Ajasta suoritus Cloud Schedulerilla (Kerran viikossa torstaisin klo 12:07)
 
-Voit suorittaa auditoinnin milloin tahansa komentoriviltä:
+Luo ajastin, joka suorittaa Cloud Run Jobin automaattisesti kerran viikossa torstaisin klo 12:07:
+
+```bash
+gcloud scheduler jobs create http workspace-audit-scheduler \
+    --schedule="7 12 * * 4" \
+    --location=europe-north1 \
+    --uri="https://europe-north1-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/[PROJECT_ID]/jobs/workspace-audit-job:run" \
+    --http-method=POST \
+    --oauth-service-account-email="[SERVICE_ACCOUNT_EMAIL]"
+```
+
+*Huom: Varmista, että ajastimen käyttämällä palvelutunnuksella (Service Account) on `Cloud Run Invoker` -rooli jobille.*
+
+### 5. Käynnistä työ manuaalisesti
+
+Voit suorittaa auditoinnin milloin tahansa komentoriviltä odottamatta ajastusta:
 
 ```bash
 gcloud run jobs execute workspace-audit-job --region=europe-north1
 ```
-
-Tai asettaa sen ajettavaksi säännöllisesti (esim. kerran päivässä) **Cloud Scheduler** -palvelun avulla.
