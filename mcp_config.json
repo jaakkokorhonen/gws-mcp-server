@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "google-workspace": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@googleworkspace/mcp-server"
+      ],
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "/Users/jaakkokorhonen/Documents/falko.fi/client_secret_627842255069-1n9igappk8co41d3ipstm2tbtsr44tuu.apps.googleusercontent.com.json"
+      }
+    },
+    "falko-admin-mcp": {
+      "command": "/Users/jaakkokorhonen/Documents/falko.fi/falko_mcp/.venv/bin/python",
+      "args": [
+        "/Users/jaakkokorhonen/Documents/falko.fi/falko_mcp/mcp_server.py"
+      ],
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "/Users/jaakkokorhonen/Documents/falko.fi/client_secret_627842255069-1n9igappk8co41d3ipstm2tbtsr44tuu.apps.googleusercontent.com.json"
+      }
+    }
+  }
+}
