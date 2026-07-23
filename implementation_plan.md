@@ -1,80 +1,57 @@
-# Suunnitelma: Räätälöidyn Workspace Admin MCP -palvelimen luonti
+# Suunnitelma: Workspace Admin MCP -kirjoitusominaisuuksien toteutus
 
-Tämä suunnitelma kuvaa räätälöidyn Python-pohjaisen Model Context Protocol (MCP) -palvelimen rakentamisen. Palvelin tarjoaa työkalut hallinnollisten rajapintojen käyttöön.
-
-## Käytettävät API-rajapinnat (Google Workspace Admin)
-
-Palvelin hyödyntää seuraavia Googlen rajapintoja:
-1. **Directory API (Admin SDK)** (`admin.googleapis.com`): Käyttäjien, ryhmien ja organisaatioyksiköiden hallintaan.
-2. **Groups Settings API** (`groupssettings.googleapis.com`): Workspace-ryhmien asetusten lukemiseen ja muokkaamiseen.
-3. **Enterprise License Manager API** (`licensing.googleapis.com`): Käyttölisenssien hallintaan ja määrittämiseen.
-4. **Google Cloud Vault API** (`vault.googleapis.com`): Sähköisen säilytyksen (eDiscovery) ja asioiden hallintaan.
-5. **Cloud Identity API** (`cloudidentity.googleapis.com`): Laiterekisterin ja laitteiden hallintaan.
-6. **Gmail Postmaster Tools API** (`gmailpostmastertools.googleapis.com`): Sähköpostiliikenteen ja maineen seurantaan.
-
-## Käytettävät SDK:t ja ohjelmistokehykset
-
-Projektissa käytetään seuraavia kirjastoja:
-* **FastMCP (Model Context Protocol SDK for Python)**: Palvelimen luontiin ja MCP-standardin mukaisten työkalujen julkaisemiseen.
-* **Google API Python Client** (`google-api-python-client`): Google Workspace API -kutsujen dynaamiseen tekemiseen Discovery-palvelun kautta.
-* **Google Auth Libraries** (`google-auth-oauthlib`, `google-auth-httplib2`): OAuth 2.0 -käyttäjätodennuksen suorittamiseen paikallisesti.
+Tämä suunnitelma kuvaa muutokset, joilla lisätään kirjoitus- ja muokkaustoiminnot (luonti, poisto, muokkaus) falko-admin-mcp -palvelimeen Workspace-asetusten hallintaan.
 
 ## User Review Required
 
 > [!IMPORTANT]
-> Tunnistautumiseen käytetään **OAuth 2.0 User Flow** -menetelmää (Zero Trust -periaate). Järjestelmänvalvoja valtuuttaa toiminnot omalla nimellään ja identiteetillään.
-> Sovelluksen ensimmäisellä käynnistyskerralla suoritetaan paikallinen selainpohjainen todennus, ja saatu virkistysavain (refresh token) tallennetaan paikallisesti (`token.json`).
-
-## Open Questions
-
-- Ei avoimia kysymyksiä. Tunnistautumistavaksi on valittu OAuth 2.0 User Flow.
+> OAuth 2.0 -oikeudet (scopes) laajennetaan vain luku (readonly) -tunnuksista täysiin kirjoitusoikeuksiin.
+> Uusien oikeuksien käyttöönotto vaatii järjestelmänvalvojalta (`jaakko@falko.fi`) uuden OAuth-hyväksynnän selaimessa, sillä aikaisempi `token.json` ei kata uusia laajoja oikeuksia.
 
 ## Proposed Changes
 
-Luodaan uusi hakemisto `falko_mcp/` ja sinne tarvittavat tiedostot.
+### [Component] MCP Server
 
-### [Component] Custom MCP Server
+#### [MODIFY] [mcp_server.py](file:///Users/jaakkokorhonen/Documents/falko.fi/falko_mcp/mcp_server.py)
 
-#### [NEW] [requirements.txt](file:///Users/jaakkokorhonen/Documents/falko.fi/falko_mcp/requirements.txt)
-Asennetaan tarvittavat kirjastot:
-- `mcp[cli]` (Python MCP SDK)
-- `google-api-python-client` (Google API Discovery)
-- `google-auth-httplib2`
-- `google-auth-oauthlib`
+1. **OAuth Scopes -päivitys**:
+   Muutetaan rajapintojen oikeudet kattamaan kirjoitus- ja muokkausoikeudet:
+   ```python
+   SCOPES = [
+       "https://www.googleapis.com/auth/admin.directory.user",          # Vain luku -> Täydet oikeudet
+       "https://www.googleapis.com/auth/admin.directory.group",         # Vain luku -> Täydet oikeudet
+       "https://www.googleapis.com/auth/apps.groups.settings",          # (Säilyy ennallaan)
+       "https://www.googleapis.com/auth/apps.licensing",                # (Säilyy ennallaan)
+       "https://www.googleapis.com/auth/ediscovery",                    # Vain luku -> Täydet oikeudet
+       "https://www.googleapis.com/auth/admin.directory.customer",     # Vain luku -> Täydet oikeudet
+       "https://www.googleapis.com/auth/admin.directory.orgunit",       # Vain luku -> Täydet oikeudet
+       "https://www.googleapis.com/auth/admin.directory.domain"         # Vain luku -> Täydet oikeudet
+   ]
+   ```
 
-#### [NEW] [mcp_server.py](file:///Users/jaakkokorhonen/Documents/falko.fi/falko_mcp/mcp_server.py)
-Kirjoitetaan Python-koodi, joka alustaa `FastMCP`-palvelimen ja toteuttaa seuraavat toiminnot:
-- OAuth 2.0 -valtuustojen lataaminen ja todennus (`token.json`-välimuistilla).
-- `admin_list_users`: Hakee organisaation käyttäjät (Directory API).
-- `admin_list_groups`: Listaa ryhmät (Directory API).
-- `admin_get_group_settings`: Hakee ryhmän asetukset (Groups Settings API).
-- `licensing_list_user_licenses`: Listaa käyttäjän lisenssit (License Manager API).
-- `vault_list_matters`: Listaa Vault-asiat (Vault API).
-- `identity_list_devices`: Listaa rekisteröidyt laitteet (Cloud Identity API).
-
-#### [MODIFY] [mcp_config.json](file:///Users/jaakkokorhonen/Documents/falko.fi/mcp_config.json)
-Päivitetään konfiguraatiotiedosto käynnistämään uusi mukautettu Python MCP -palvelin:
-```json
-{
-  "mcpServers": {
-    "falko-admin-mcp": {
-      "command": "python3",
-      "args": [
-        "/Users/jaakkokorhonen/Documents/falko.fi/falko_mcp/mcp_server.py"
-      ],
-      "env": {
-        "GOOGLE_APPLICATION_CREDENTIALS": "/Users/jaakkokorhonen/Documents/falko.fi/client_secret_627842255069-1n9igappk8co41d3ipstm2tbtsr44tuu.apps.googleusercontent.com.json"
-      }
-    }
-  }
-}
-```
+2. **Uusien kirjoitustyökalujen lisäys**:
+   Lisätään seuraavat työkalut `@mcp.tool()` -määrityksillä:
+   
+   * **Käyttäjät**:
+     - `admin_create_user(primary_email, given_name, family_name, password)`: Luo uuden käyttäjätunnuksen.
+     - `admin_update_user(user_email, suspended, org_unit_path)`: Päivittää käyttäjän tilan tai siirtää organisaatioyksikköön.
+   * **Ryhmät ja asetukset**:
+     - `admin_create_group(group_email, group_name)`: Luo uuden ryhmän.
+     - `admin_add_group_member(group_email, member_email)`: Lisää jäsenen ryhmään.
+     - `admin_update_group_settings(group_email, settings_dict)`: Päivittää ryhmän asetukset.
+   * **Lisenssit**:
+     - `licensing_assign_license(user_email, product_id, sku_id)`: Määrittää lisenssin käyttäjälle.
+     - `licensing_remove_license(user_email, product_id, sku_id)`: Poistaa lisenssin käyttäjältä.
+   * **Organisaatioyksiköt**:
+     - `admin_create_orgunit(name, parent_org_unit_path)`: Luo uuden organisaatioyksikön (OU).
+   * **Vault**:
+     - `vault_create_matter(name, description)`: Luo uuden eDiscovery-asian.
 
 ## Verification Plan
 
 ### Automated Tests
-- Testataan Python-skriptin latautuminen ilman syntaksivirheitä.
-- Testataan MCP-työkalujen listaus (`mcp dev` or direct execution of script).
+- Testataan, että palvelin käynnistyy virheettömästi uusilla oikeuksilla ja työkaluilla.
+- Poistetaan vanha `token.json` automaattisesti käynnistyksen yhteydessä, jos oikeudet muuttuvat, jotta uusi OAuth-kirjautumisruutu aukeaa.
 
 ### Manual Verification
-- Kutsutaan yksittäisiä työkaluja tekoäly-asiakassovelluksen (Cursor tai Claude Desktop) kautta ja varmistetaan, että ne palauttavat oikeat tiedot Workspace-rajapinnoista.
+- Testataan työkaluja (kuten testikäyttäjän luomista tai ryhmän luontia) tekoälysovelluksen kautta ja varmistetaan muutokset Google Workspace Admin -paneelista.
