@@ -6,12 +6,13 @@ Tämä suunnitelma kuvaa `audit-run/main.py` -koodin kommentoinnin parantamisen,
 
 ### 1. Puhdas ja pakkaamaton raakadata (Raw API Data)
 - Jotta asetustiedostoja voidaan käyttää suoraan varmuuskopioiden palauttamiseen (restore), kukin tiedosto (esim. `users.json`, `orgunits.json`) kirjoitetaan **täysin puhtaana raakadatana** suoraan Googlen API-rajapinnan palauttamassa JSON-muodossa.
-- **Virhetilanteet**: Jos jonkin rajapinnan haku epäonnistuu (esim. Vault puuttuu tai oikeudet eivät riitä), kyseistä tiedostoa (esim. `vault_matters.json`) **ei luoda eikä sen mahdollista aiempaa toimivaa varmuuskopiota ylikirjoiteta virheilmoituksilla**.
+- **Git hoitaa historian**: Sovellus ei itse tee historianhallintaa tai versiointia. Se vain korvaa paikalliset JSON-tiedostot uusimmalla rajapinnasta saadulla raakadatalla. Git huolehtii muutoshistoriasta ja diffien tallentamisesta commit-tasolla.
+- **Virhetilanteet**: Jos jonkin rajapinnan haku epäonnistuu (esim. Vault puuttuu), kyseisen rajapinnan tiedostoa (esim. `vault_matters.json`) **ei luoda eikä muokata tämän ajon aikana**. Tällöin aiempi toimiva varmuuskopio säilyy repositoriossa muuttumattomana.
 - Kaikki suorituksen virheet ja poikkeukset kirjoitetaan erilliseen `audit_status.json` -lokitiedostoon.
 
-### 2. Seuranta ja Git-integraatio (Aina käytössä)
-- Skripti suorittaa aina git-kloonauksen, tallennuksen ja commit/push-operaatiot repositorioon (myös testiajoissa).
-- Tämä varmistaa, että kaikki ajot ja niiden tilat (mukaan lukien testiajot) tallentuvat aukottomasti git-historiaan.
+### 2. Seuranta ja Git-integraatio
+- Skripti suorittaa aina git-kloonauksen, tiedostojen ylikirjoituksen ja commit/push-operaatiot repositorioon.
+- Tämä varmistaa, että kaikki muutokset ja ajot tallentuvat aukottomasti git-historiaan.
 
 ### 3. Ajotilan ja virheiden tallennus (`audit_status.json`)
 - Jokaisen ajokerran päätteeksi luodaan tila- ja lokitiedosto `audit_status.json`, joka kirjoitetaan `audit-log/` -kansioon muiden asetustiedostojen viereen.
