@@ -54,14 +54,25 @@ gcloud builds submit --tag europe-north1-docker.pkg.dev/[PROJECT_ID]/mcp-audit-r
 
 ### 2. Save Secrets to Secret Manager
 
-Save the Workspace OAuth `token.json` content and your GitHub PAT token securely in Secret Manager:
+Save the Workspace OAuth `token.json` content and your GitHub PAT token securely in Secret Manager.
 
+#### Create Secrets (First-time setup)
 ```bash
 # Save Google Workspace OAuth Token
 echo -n "$(cat token.json)" | gcloud secrets create workspace-oauth-token --data-file=-
 
-# Save GitHub PAT Token
-echo -n "github_pat_..." | gcloud secrets create github-audit-token --data-file=-
+# Save GitHub Token (using active local token from GitHub CLI)
+gh auth token | gcloud secrets create github-audit-token --data-file=-
+```
+
+#### Update Secrets (Add new version when tokens change/refresh)
+If your Workspace login token expires or you need to update your GitHub token, add a new secret version:
+```bash
+# Update Google Workspace OAuth Token version
+gcloud secrets versions add workspace-oauth-token --data-file=token.json
+
+# Update GitHub Token version (using GitHub CLI)
+gh auth token | gcloud secrets versions add github-audit-token --data-file=-
 ```
 
 ### 3. Create the Cloud Run Job
