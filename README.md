@@ -35,3 +35,23 @@ Käynnistä sen jälkeen Chrome uudelleen:
 ```bash
 killall "Google Chrome" && open -a "Google Chrome" "chrome://policy"
 ```
+
+---
+
+## Google Workspace Admin MCP -palvelin
+
+Tämä repositorio sisältää mukautetun Model Context Protocol (MCP) -palvelimen hallinnollisten Google Workspace -rajapintojen käyttöön.
+
+### Rajapinnat ja ominaisuudet
+Palvelin tukee seuraavia rajapintoja ja työkaluja:
+* **Directory API**: Käyttäjien ja ryhmien listaus (`admin_list_users`, `admin_list_groups`).
+* **Groups Settings API**: Ryhmän asetusten haku (`admin_get_group_settings`).
+* **License Manager API**: Käyttölisenssien listaus (`licensing_list_user_licenses`).
+* **Vault API**: Vault-asioiden seuranta (`vault_list_matters`).
+* **Cloud Identity API**: Laiterekisterin haku (`identity_list_devices`).
+
+### Asennus ja käyttöönotto
+
+1. Varmista, että olet aktivoinut tarvittavat API-rajapinnat Google Cloud Console -projektissasi (`falko-mdm`).
+2. Määritä MCP-konfiguraatiotiedosto `mcp_config.json` asiakassovellukseesi (esim. Claude Desktop, Cursor tai Antigravity). Voit kopioida projektista löytyvän `mcp_config.json`-mallin.
+3. Palvelin asennetaan ja alustetaan ensimmäisellä käynnistyskerralla suoritettavalla OAuth 2.0 User Flow -kirjautumisella. Valtuutusavaimet tallentuvat paikallisesti välimuistiin (`token.json`).
