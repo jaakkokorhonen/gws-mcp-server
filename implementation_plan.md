@@ -1,49 +1,37 @@
-# Suunnitelma: Cloud Run Job ja auditointilokin tallennus repositorioon
+# Suunnitelma: audit-run -työkalun virheidenhallinta, kommentointi ja testaus
 
-Tämä suunnitelma kuvaa Cloud Run Job -työn toteuttamisen, joka lukee Google Workspace -organisaation asetukset raakadatana ja tallentaa ne git-commitina `jaakkokorhonen/cep` -repositorion `audit-log/` -kansioon. Koodi ja ohjeet toimitetaan Pull Requestina (PR) kyseiseen repositorioon.
+Tämä suunnitelma kuvaa `audit-run/main.py` -koodin kommentoinnin parantamisen, poikkeustilanteiden hallinnan (graceful exits) sekä unit- ja release-testien suunnittelun.
 
-## User Review Required
+## Graceful Exits & Virheidenhallinta
 
-> [!IMPORTANT]
-> Cloud Run Job tarvitsee suoritusaikana kaksi valtuutustietoa:
-> 1. Järjestelmänvalvojan Google Workspace OAuth-tunnukset (`token.json`) rajapintojen lukemiseen.
-> 2. GitHub Personal Access Tokenin (PAT) tai SSH-avaimen, jolla se voi kloonata ja työntää (push) auditointilokit takaisin `jaakkokorhonen/cep` -repositorioon.
-> Nämä tiedot suositellaan vietäväksi suoritukseen Google Secret Managerin kautta.
+Skripti käyttää seuraavia poistumiskoodeja (exit codes) ja virheidenhallintamekanismeja:
+- **`0` (Success)**: Ajo suoritettiin virheettömästi (tiedot haettu ja tarvittaessa tallennettu GitHubiin, tai ei muutoksia).
+- **`1` (Configuration Error)**: Ympäristömuuttujat (`OAUTH_TOKEN_JSON`) puuttuvat tai ovat virheellisiä. Työ keskeytetään heti.
+- **`2` (Git Error)**: Git-kloonaus, commit tai push epäonnistui. Asetustiedot haettiin, mutta niitä ei saatu tallennettua.
+- **Graceful Error Handling (Ohitus ja jatkaminen)**:
+  - Yksittäisten Workspace-rajapintojen virheet (esim. jos asiakkaalla ei ole Vault-lisenssiä tai Access Context Manager -oikeuksia) kirjataan lokiin ja tallennetaan tulostiedostoon virhekuvauksena, mutta ajoa ei keskeytetä, jotta muut rajapintatiedot saadaan silti talteen.
+
+## Testisuunnitelma
+
+### 1. Yksikkötestit (Unit Tests)
+Luodaan uusi testitiedosto `audit-run/test_main.py`, joka tukeutuu `unittest.mock`-kirjastoon:
+- **Mock Google APIs**: Korvataan `googleapiclient.discovery.build` palauttamaan feikattuja vastauksia ja virheitä.
+- **Mock Git**: Korvataan `git.Repo` estämään todelliset verkko- ja levyoperaatiot. Testataan, että `is_dirty()` havaitsee muutokset ja kutsuu `push()` oikein.
+- **Token Validation**: Testataan, että puuttuva tai väärin muotoiltu `OAUTH_TOKEN_JSON` nostaa oikean poikkeuksen ja poistuu koodilla `1`.
+
+### 2. Julkaisutestit (Release Tests / Integration Tests)
+Määritetään automaattinen tai manuaalinen integraatiotesti:
+- **Kuiva-ajo (Dry Run)**: Lisätään skriptiin tuki `--dry-run`-parametrille, joka hakee tiedot rajapinnoista ja tallentaa ne paikallisesti, mutta ei kloonaa tai pushaa mitään GitHubiin.
+- **Testiympäristö (Sandbox execution)**: Ajo omalla testirepositoriolla varmistaen, että git-raportit päivittyvät oikein.
 
 ## Proposed Changes
 
-### [New Component] Cloud Run Job (`audit-run/`)
+### [Component] audit-run
 
-Luodaan uuteen PR-haaraan kansio `audit-run/`, johon luodaan seuraavat tiedostot:
+#### [MODIFY] [main.py](file:///Users/jaakkokorhonen/Documents/falko.fi/audit-run/main.py)
+- Lisätään perusteelliset kommentit koodiriveille.
+- Parannetaan poistumiskoodien käyttöä.
+- Lisätään `--dry-run` -tuki.
 
-#### 1. [NEW] `audit-run/main.py`
-Python-skripti, joka suorittaa auditoinnin:
-- Lataa Google Workspace OAuth -valtuustot ja alustaa API-asiakkaat.
-- Hakee raakadatan (Directory API, Domains, OrgUnits, Groups Settings, Vault, Chrome Policy ja Access Context Manager).
-- Kloonaa `jaakkokorhonen/cep` -repositorion, tallentaa JSON-raakadatan `audit-log/` -kansioon.
-- Commitoi ja pushaa auditointilokit takaisin päähaaraan.
-
-#### 2. [NEW] `audit-run/Dockerfile`
-Docker-määritelmä Cloud Run Jobin ajamiseen:
-- Käyttää Python-pohjakuvaa.
-- Asentaa `git`, `openssh-client` ja vaadittavat kirjastot (`google-api-python-client`, `google-auth` jne.).
-
-#### 3. [NEW] `audit-run/requirements.txt`
-Riippuvuudet:
-- `google-api-python-client`
-- `google-auth-oauthlib`
-- `GitPython` (git-toimintojen helpompaan hallintaan Pythonissa)
-
-#### 4. [NEW] `audit-run/README.md`
-Käyttöohjeet ja asennusvaiheet:
-- Docker-kuvan rakentaminen (Artifact Registry).
-- Cloud Run Jobin luonti ja konfigurointi (ympäristömuuttujat ja Secret Manager).
-- Työn suorittaminen (manuaalinen käynnistys).
-
-## Verification Plan
-
-### Automated Tests
-- Testataan `main.py`-skriptin suoritus ja virheettömyys ilman git-pushia paikallisesti.
-
-### Manual Verification
-- Luodaan Pull Request ja annetaan käyttäjälle linkki PR:n tarkasteluun GitHubissa.
+#### [NEW] [test_main.py](file:///Users/jaakkokorhonen/Documents/falko.fi/audit-run/test_main.py)
+- Luodaan yksikkötestit kattamaan edellä mainitut skenaariot.
