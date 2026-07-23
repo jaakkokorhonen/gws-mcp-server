@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "google-workspace": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@googleworkspace/mcp-server"
+      ],
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "/path/to/your/client_secret.json"
+      }
+    },
+    "falko-admin-mcp": {
+      "command": "/path/to/your/falko_mcp/.venv/bin/python",
+      "args": [
+        "/path/to/your/falko_mcp/mcp_server.py"
+      ],
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "/path/to/your/client_secret.json"
+      }
+    }
+  }
+}
