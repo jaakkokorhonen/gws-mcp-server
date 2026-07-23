@@ -4,11 +4,11 @@ Tämä suunnitelma kuvaa `audit-run/main.py` -koodin kommentoinnin parantamisen,
 
 ## Uudet käsitteet & Toiminnot
 
-### 1. Puhdas ja pakkaamaton raakadata (Raw API Data)
-- Jotta asetustiedostoja voidaan käyttää suoraan varmuuskopioiden palauttamiseen (restore), kukin tiedosto (esim. `users.json`, `orgunits.json`) kirjoitetaan **täysin puhtaana raakadatana** suoraan Googlen API-rajapinnan palauttamassa JSON-muodossa.
+### 1. Puhdas ja pakkaamaton audit-raakadata (Raw API Data)
+- Skripti kirjoittaa kunkin haetun konfiguraation (esim. `users.json`, `orgunits.json`, `chrome_policies.json`) **täysin puhtaana raakadatana** suoraan Googlen API-rajapinnan palauttamassa JSON-muodossa.
 - **Git hoitaa historian**: Sovellus ei itse tee historianhallintaa tai versiointia. Se vain korvaa paikalliset JSON-tiedostot uusimmalla rajapinnasta saadulla raakadatalla. Git huolehtii muutoshistoriasta ja diffien tallentamisesta commit-tasolla.
-- **Virhetilanteet**: Jos jonkin rajapinnan haku epäonnistuu (esim. Vault puuttuu), kyseisen rajapinnan tiedostoa (esim. `vault_matters.json`) **ei luoda eikä muokata tämän ajon aikana**. Tällöin aiempi toimiva varmuuskopio säilyy repositoriossa muuttumattomana.
-- Kaikki suorituksen virheet ja poikkeukset kirjoitetaan erilliseen `audit_status.json` -lokitiedostoon.
+- **Vain konfiguraatioasetukset**: Google Vault (eDiscovery-asiat) on poistettu kokonaan auditointikoodista, sillä se ei edusta yleisiä tietoturva- tai järjestelmäasetuksia.
+- **Virhetilanteet**: Jos jonkin rajapinnan haku epäonnistuu (esim. Access Context Manager), kyseisen rajapinnan tiedostoa ei luoda tai päivitetä, ja virhe kirjataan erilliseen `audit_status.json` -lokitiedostoon.
 
 ### 2. Seuranta ja Git-integraatio
 - Skripti suorittaa aina git-kloonauksen, tiedostojen ylikirjoituksen ja commit/push-operaatiot repositorioon.
@@ -28,7 +28,6 @@ Tämä suunnitelma kuvaa `audit-run/main.py` -koodin kommentoinnin parantamisen,
       "orgunits": { "success": true },
       "users": { "success": true },
       "groups": { "success": true },
-      "vault_matters": { "success": false, "error": "Customer does not have Vault installed." },
       "access_policies": { "success": false, "error": "GCP_ORGANIZATION_ID not set." }
     }
   }
@@ -45,7 +44,8 @@ Skripti käyttää seuraavia poistumiskoodeja (exit codes):
 
 ### [Component] audit-run
 
-#### [MODIFY] [main.py](file:///Users/jaakkokorhonen/Documents/falko.fi/audit-run/main.py)
+#### [MODIFY] [main.py](file:///file:///Users/jaakkokorhonen/Documents/falko.fi/audit-run/main.py)
+- Poistetaan Vault-rajapinnan haku ja oikeudet kokonaan.
 - Erotetaan kunkin rajapinnan haku ja tallennus siten, että epäonnistuneet rajapinnat eivät ylikirjoita olemassa olevia varmuuskopiotiedostoja.
 - Lisätään `audit_status.json` -tiedoston luonti ja tallennus.
 - Lisätään perusteelliset kommentit koodiriveille.
