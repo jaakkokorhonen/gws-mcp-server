@@ -110,3 +110,20 @@ You can trigger the audit execution at any time from the command line:
 ```bash
 gcloud run jobs execute workspace-audit-job --region=europe-north1
 ```
+
+---
+
+## Verifying Job Success & Understanding Git History
+
+### 1. Check `audit_status.json` (Recommended)
+This file is committed **on every run** because its timestamp changes. Inspect the file in the `audit-log/` folder on GitHub to verify the latest execution status:
+* **`timestamp`**: The exact UTC time when the audit run started.
+* **`status`**: Overall status (`SUCCESS` or `PARTIAL_SUCCESS`).
+* **`apis`**: Status and potential error messages for each Workspace/GCP API queried.
+
+### 2. Understand Git Commit History
+* **Only changed configuration files will show new commits**: If an API's configuration (e.g. `domains.json`) hasn't changed since the last run, Git will see no differences (diff is empty).
+* Consequently, Git does not update the commit timestamp for that file, and it will keep showing its last-changed date (e.g., "3 days ago"). This allows you to easily track when a specific configuration was actually modified.
+
+### 3. Check Cloud Run Console
+Go to **Cloud Run > Jobs > workspace-audit-job** in the Google Cloud Console. Under the **Executions** tab, you will see a green checkmark indicating successful runs.
