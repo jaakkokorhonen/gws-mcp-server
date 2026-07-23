@@ -26,6 +26,32 @@ This directory contains the code and setup instructions for the Cloud Run Job th
 
 ## Prerequisites
 
+### 1. Enable Google APIs in GCP
+Ensure the following APIs are enabled in your Google Cloud Project:
+* **Admin SDK API** (`admin.googleapis.com`)
+* **Google Vault API** (`vault.googleapis.com`)
+* **Access Context Manager API** (`accesscontextmanager.googleapis.com`)
+* **Chrome Policy API** (`chromepolicy.googleapis.com`)
+* **Cloud Identity API** (`cloudidentity.googleapis.com`)
+
+### 2. Configure OAuth Consent Screen & Scopes
+When generating the initial `token.json` file, the administrator must authorize the following scopes. Ensure the OAuth client used has these scopes enabled:
+* `https://www.googleapis.com/auth/admin.directory.user.readonly`
+* `https://www.googleapis.com/auth/admin.directory.group.readonly`
+* `https://www.googleapis.com/auth/apps.groups.settings`
+* `https://www.googleapis.com/auth/apps.licensing`
+* `https://www.googleapis.com/auth/ediscovery.readonly`
+* `https://www.googleapis.com/auth/admin.directory.customer.readonly`
+* `https://www.googleapis.com/auth/admin.directory.orgunit.readonly`
+* `https://www.googleapis.com/auth/admin.directory.domain.readonly`
+* `https://www.googleapis.com/auth/cloud-platform` (Access Context Manager API)
+* `https://www.googleapis.com/auth/chrome.management.policy.readonly` (Chrome Policy API)
+* `https://www.googleapis.com/auth/cloud-identity.policies` (DLP & Cloud Identity Policies API)
+
+> [!IMPORTANT]
+> If you add new scopes later, you must delete your local `token.json`, re-run the login flow to generate a new token, and upload the updated version to Secret Manager.
+
+### 3. Other Requirements
 * A Google Cloud project with the following services enabled:
   - Cloud Run
   - Artifact Registry
