@@ -335,14 +335,14 @@ KNOWN_GWS_PRODUCTS: dict[str, dict] = {
 # ===========================================================================
 
 @mcp.tool()
-def admin_list_users(max_results: int = 0) -> str:
-    """List users in the Google Workspace domain.
+def admin_list_users(max_results: int = 500) -> str:
+    """List users in the Google Workspace domain (single page).
 
     Parameters
     ----------
     max_results:
-        Maximum number of users to return.  Pass 0 (default) to return
-        all users; the function handles pagination automatically.
+        Maximum number of users to return in a single API call.
+        The Directory API caps this at 500 (default).
 
     Returns
     -------
@@ -352,33 +352,16 @@ def admin_list_users(max_results: int = 0) -> str:
     """
     service = get_service("admin", "directory_v1")
     try:
-        all_users: list[dict] = []
-        page_token: str | None = None
-
-        while True:
-            # The Directory API caps maxResults at 500 per page.
-            per_page = 500
-            if max_results > 0:
-                per_page = min(max_results - len(all_users), 500)
-
-            results = service.users().list(
-                customer="my_customer",
-                orderBy="email",
-                maxResults=per_page,
-                pageToken=page_token,
-            ).execute()
-
-            all_users.extend(results.get("users", []))
-            page_token = results.get("nextPageToken")
-
-            # Stop when the API reports no more pages, or we have enough.
-            if not page_token or (max_results > 0 and len(all_users) >= max_results):
-                break
-
-        if not all_users:
+        results = service.users().list(
+            customer="my_customer",
+            orderBy="email",
+            maxResults=min(max_results, 500),
+        ).execute()
+        users = results.get("users", [])
+        if not users:
             return "No users found."
         return "\n".join(
-            f"{u['primaryEmail']} ({u['name']['fullName']})" for u in all_users
+            f"{u['primaryEmail']} ({u['name']['fullName']})" for u in users
         )
     except HttpError as e:
         return f"API error {e.resp.status}: {e._get_reason()}"
@@ -501,42 +484,26 @@ def admin_update_user(
 # ===========================================================================
 
 @mcp.tool()
-def admin_list_groups(max_results: int = 0) -> str:
-    """List groups in the Google Workspace domain.
+def admin_list_groups(max_results: int = 200) -> str:
+    """List groups in the Google Workspace domain (single page).
 
     Parameters
     ----------
     max_results:
-        Maximum number of groups to return.  Pass 0 (default) to return
-        all groups; the function handles pagination automatically.
+        Maximum number of groups to return in a single API call.
+        The Directory API caps this at 200 (default).
     """
     service = get_service("admin", "directory_v1")
     try:
-        all_groups: list[dict] = []
-        page_token: str | None = None
-
-        while True:
-            # Directory API caps groups.list at 200 per page.
-            per_page = 200
-            if max_results > 0:
-                per_page = min(max_results - len(all_groups), 200)
-
-            results = service.groups().list(
-                customer="my_customer",
-                maxResults=per_page,
-                pageToken=page_token,
-            ).execute()
-
-            all_groups.extend(results.get("groups", []))
-            page_token = results.get("nextPageToken")
-
-            if not page_token or (max_results > 0 and len(all_groups) >= max_results):
-                break
-
-        if not all_groups:
+        results = service.groups().list(
+            customer="my_customer",
+            maxResults=min(max_results, 200),
+        ).execute()
+        groups = results.get("groups", [])
+        if not groups:
             return "No groups found."
         return "\n".join(
-            f"{g['email']} ({g['name']}) - ID: {g['id']}" for g in all_groups
+            f"{g['email']} ({g['name']}) - ID: {g['id']}" for g in groups
         )
     except HttpError as e:
         return f"API error {e.resp.status}: {e._get_reason()}"
@@ -776,7 +743,7 @@ def admin_create_orgunit(
 
 @mcp.tool()
 def identity_list_devices(customer: str = "my_customer") -> str:
-    """List devices registered in Cloud Identity (all pages).
+    """List devices registered in Cloud Identity (single page).
 
     Parameters
     ----------
@@ -791,22 +758,11 @@ def identity_list_devices(customer: str = "my_customer") -> str:
         else customer
     )
     try:
-        all_devices: list[dict] = []
-        page_token: str | None = None
-
-        while True:
-            kwargs: dict = {"parent": parent}
-            if page_token:
-                kwargs["pageToken"] = page_token
-            results = service.devices().list(**kwargs).execute()
-            all_devices.extend(results.get("devices", []))
-            page_token = results.get("nextPageToken")
-            if not page_token:
-                break
-
-        if not all_devices:
+        results = service.devices().list(parent=parent).execute()
+        devices = results.get("devices", [])
+        if not devices:
             return "No devices found."
-        return json.dumps(all_devices, indent=2)
+        return json.dumps(devices, indent=2)
     except HttpError as e:
         return f"API error {e.resp.status}: {e._get_reason()}"
 
@@ -883,17 +839,14 @@ def identity_update_device_status(
 def chrome_list_policy_schemas(
     filter: str = "", page_size: int = 100
 ) -> str:
-    """List available Chrome Policy schemas (all pages).
-
-    Chrome Policy API exposes hundreds of policy schemas in the
-    ``chrome.users.*`` and ``chrome.devices.*`` namespaces.  This
-    function iterates all pages automatically.
+    """List available Chrome Policy schemas (single page).
 
     Parameters
     ----------
     filter:    Optional filter string to narrow results,
                e.g. ``'chrome.users'`` or ``'chrome.devices'``.
-    page_size: Schemas per API page (default 100, max 1 000).
+    page_size: Number of schemas to return in a single API call
+               (default 100, max 1 000).
 
     Returns
     -------
@@ -903,27 +856,18 @@ def chrome_list_policy_schemas(
     """
     service = get_service("chromepolicy", "v1")
     try:
-        all_schemas: list[dict] = []
-        page_token: str | None = None
-
-        while True:
-            results = service.customers().policySchemas().list(
-                parent="customers/my_customer",
-                filter=filter,
-                pageSize=page_size,
-                pageToken=page_token,
-            ).execute()
-            all_schemas.extend(results.get("policySchemas", []))
-            page_token = results.get("nextPageToken")
-            if not page_token:
-                break
-
-        if not all_schemas:
+        results = service.customers().policySchemas().list(
+            parent="customers/my_customer",
+            filter=filter,
+            pageSize=page_size,
+        ).execute()
+        schemas = results.get("policySchemas", [])
+        if not schemas:
             return "No policy schemas found."
         return json.dumps(
             [
                 {"name": s.get("name"), "description": s.get("policyDescription")}
-                for s in all_schemas
+                for s in schemas
             ],
             indent=2,
         )
